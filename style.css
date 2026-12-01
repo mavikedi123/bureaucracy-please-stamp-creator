@@ -23,6 +23,10 @@
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 body {
   margin: 0;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -432,6 +436,14 @@ input[type="range"] {
 .fit-select:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
+}
+
+.compact-field {
+  margin-bottom: 0;
+}
+
+.compact-field > span {
+  font-size: 0.78rem;
 }
 
 /* Segmented Radio */

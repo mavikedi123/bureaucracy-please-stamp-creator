@@ -104,47 +104,47 @@
             </div>
           </div>
 
-          <!-- Stamp PNG Resize & Aspect Ratio Controls -->
+          <!-- Stamp PNG Size, Aspect & Rotation Controls -->
           <div id="markResizeBox" class="resize-box" hidden>
             <div class="resize-header">
-              <span>Resize &amp; Aspect Ratio</span>
-              <button id="markResizeResetBtn" class="btn btn-ghost btn-sm" type="button">Reset Original</button>
+              <span>Stamp Visual Size &amp; Shape (stays sharp at 512px)</span>
+              <button id="markResizeResetBtn" class="btn btn-ghost btn-sm" type="button">Reset</button>
             </div>
-            <div class="resize-dims-row">
-              <label class="field-inline">
-                <span>W (px)</span>
-                <input id="markWidthInput" type="number" min="16" max="2048" value="256" />
+            <div class="grid-3">
+              <label class="field compact-field">
+                <span>Size: <strong id="markScaleVal">100%</strong></span>
+                <input id="markScaleInput" type="range" min="20" max="100" step="1" value="100" />
               </label>
-              <span class="dims-x" aria-hidden="true">&times;</span>
-              <label class="field-inline">
-                <span>H (px)</span>
-                <input id="markHeightInput" type="number" min="16" max="2048" value="256" />
+              <label class="field compact-field">
+                <span>Width: <strong id="markScaleXVal">100%</strong></span>
+                <input id="markScaleXInput" type="range" min="25" max="100" step="1" value="100" />
               </label>
-              <label class="checkbox-row lock-ratio-label">
-                <input id="markLockRatio" type="checkbox" checked />
-                <span>Lock ratio</span>
+              <label class="field compact-field">
+                <span>Height: <strong id="markScaleYVal">100%</strong></span>
+                <input id="markScaleYInput" type="range" min="25" max="100" step="1" value="100" />
+              </label>
+            </div>
+            <div class="grid-2">
+              <label class="field compact-field">
+                <span>Rotation: <strong id="markRotVal">0&deg;</strong></span>
+                <input id="markRotInput" type="range" min="-45" max="45" step="1" value="0" />
+              </label>
+              <label class="field compact-field">
+                <span>Export Quality</span>
+                <select id="markQualitySelect" class="fit-select">
+                  <option value="512" selected>512 &times; 512 px (Crisp)</option>
+                  <option value="256">256 &times; 256 px (Compact)</option>
+                </select>
               </label>
             </div>
             <div class="resize-presets-row">
-              <span class="preset-label">Aspect:</span>
+              <span class="preset-label">Shape:</span>
               <button class="preset-btn" data-aspect="original" type="button">Original</button>
-              <button class="preset-btn" data-aspect="1:1" type="button">1:1</button>
+              <button class="preset-btn" data-aspect="1:1" type="button">1:1 Square</button>
               <button class="preset-btn" data-aspect="4:3" type="button">4:3</button>
-              <button class="preset-btn" data-aspect="3:2" type="button">3:2</button>
-              <button class="preset-btn" data-aspect="16:9" type="button">16:9</button>
-              <button class="preset-btn" data-aspect="2:1" type="button">2:1</button>
-            </div>
-            <div class="resize-presets-row">
-              <span class="preset-label">Max size:</span>
-              <button class="preset-btn" data-maxsize="128" type="button">128px</button>
-              <button class="preset-btn" data-maxsize="256" type="button">256px</button>
-              <button class="preset-btn" data-maxsize="512" type="button">512px</button>
-              <span class="preset-label preset-sep">Fit:</span>
-              <select id="markFitMode" class="fit-select" aria-label="Resize fit mode">
-                <option value="stretch">Stretch</option>
-                <option value="pad">Pad (Transparent)</option>
-                <option value="crop">Crop (Fill)</option>
-              </select>
+              <button class="preset-btn" data-aspect="16:9" type="button">16:9 Wide</button>
+              <button class="preset-btn" data-aspect="2:1" type="button">2:1 Banner</button>
+              <button class="preset-btn" data-aspect="2:3" type="button">2:3 Tall</button>
             </div>
           </div>
         </div>
@@ -190,28 +190,22 @@
           <input id="customHandleInput" type="file" accept="image/png,image/webp,image/jpeg" hidden />
           <div id="handleResizeBox" class="resize-box" hidden>
             <div class="resize-header">
-              <span>Custom Handle Size (<span id="handleDimsLabel">256 &times; 256 px</span>)</span>
+              <span>Custom Handle Shape (<span id="handleDimsLabel">256 &times; 256 px</span>)</span>
               <button id="handleResizeResetBtn" class="btn btn-ghost btn-sm" type="button">Reset</button>
             </div>
-            <div class="resize-dims-row">
-              <label class="field-inline">
-                <span>W (px)</span>
-                <input id="handleWidthInput" type="number" min="16" max="1024" value="256" />
+            <div class="grid-3">
+              <label class="field compact-field">
+                <span>Size: <strong id="handleScaleVal">100%</strong></span>
+                <input id="handleScaleInput" type="range" min="30" max="100" step="1" value="100" />
               </label>
-              <span class="dims-x" aria-hidden="true">&times;</span>
-              <label class="field-inline">
-                <span>H (px)</span>
-                <input id="handleHeightInput" type="number" min="16" max="1024" value="224" />
+              <label class="field compact-field">
+                <span>Width: <strong id="handleScaleXVal">100%</strong></span>
+                <input id="handleScaleXInput" type="range" min="30" max="100" step="1" value="100" />
               </label>
-              <label class="checkbox-row lock-ratio-label">
-                <input id="handleLockRatio" type="checkbox" checked />
-                <span>Lock ratio</span>
+              <label class="field compact-field">
+                <span>Height: <strong id="handleScaleYVal">100%</strong></span>
+                <input id="handleScaleYInput" type="range" min="30" max="100" step="1" value="100" />
               </label>
-              <select id="handleFitMode" class="fit-select" aria-label="Handle resize fit mode">
-                <option value="stretch">Stretch</option>
-                <option value="pad">Pad</option>
-                <option value="crop">Crop</option>
-              </select>
             </div>
           </div>
         </div>

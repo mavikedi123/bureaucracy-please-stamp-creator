@@ -52,10 +52,15 @@
   const markFileDims = $("markFileDims");
   const changeMarkBtn = $("changeMarkBtn");
   const markResizeBox = $("markResizeBox");
-  const markWidthInput = $("markWidthInput");
-  const markHeightInput = $("markHeightInput");
-  const markLockRatio = $("markLockRatio");
-  const markFitMode = $("markFitMode");
+  const markScaleInput = $("markScaleInput");
+  const markScaleVal = $("markScaleVal");
+  const markScaleXInput = $("markScaleXInput");
+  const markScaleXVal = $("markScaleXVal");
+  const markScaleYInput = $("markScaleYInput");
+  const markScaleYVal = $("markScaleYVal");
+  const markRotInput = $("markRotInput");
+  const markRotVal = $("markRotVal");
+  const markQualitySelect = $("markQualitySelect");
   const markResizeResetBtn = $("markResizeResetBtn");
   const posXInput = $("posX");
   const posYInput = $("posY");
@@ -65,10 +70,12 @@
   const customHandleInput = $("customHandleInput");
   const handleResizeBox = $("handleResizeBox");
   const handleDimsLabel = $("handleDimsLabel");
-  const handleWidthInput = $("handleWidthInput");
-  const handleHeightInput = $("handleHeightInput");
-  const handleLockRatio = $("handleLockRatio");
-  const handleFitMode = $("handleFitMode");
+  const handleScaleInput = $("handleScaleInput");
+  const handleScaleVal = $("handleScaleVal");
+  const handleScaleXInput = $("handleScaleXInput");
+  const handleScaleXVal = $("handleScaleXVal");
+  const handleScaleYInput = $("handleScaleYInput");
+  const handleScaleYVal = $("handleScaleYVal");
   const handleResizeResetBtn = $("handleResizeResetBtn");
   const soldAtMerchantsInput = $("soldAtMerchants");
   const merchantControls = $("merchantControls");
@@ -206,7 +213,11 @@
               origBytes: rawBytes,
               origDataUrl: dataUrl,
               origImg: img,
-              fitMode: "stretch"
+              scale: 100,
+              scaleX: 100,
+              scaleY: 100,
+              rotation: 0,
+              canvasSize: 512
             });
           } else {
             const canvas = document.createElement("canvas");
@@ -234,7 +245,11 @@
                 origBytes: rawBytes,
                 origDataUrl: pngUrl,
                 origImg: img,
-                fitMode: "stretch"
+                scale: 100,
+                scaleX: 100,
+                scaleY: 100,
+                rotation: 0,
+                canvasSize: 512
               });
             }, "image/png");
           }
@@ -260,59 +275,62 @@
     });
   }
 
-  async function renderResizedPng(media, targetW, targetH, fitMode) {
-    const w = Math.max(16, Math.min(2048, Math.round(targetW) || media.origWidth));
-    const h = Math.max(16, Math.min(2048, Math.round(targetH) || media.origHeight));
-    const mode = fitMode || "stretch";
+  async function renderTransformedPng(media, opts) {
+    const scale = Math.max(20, Math.min(100, opts.scale ?? media.scale ?? 100));
+    const scaleX = Math.max(25, Math.min(100, opts.scaleX ?? media.scaleX ?? 100));
+    const scaleY = Math.max(25, Math.min(100, opts.scaleY ?? media.scaleY ?? 100));
+    const rotation = Math.max(-45, Math.min(45, opts.rotation ?? media.rotation ?? 0));
+    const canvasSize = Math.max(128, Math.min(1024, opts.canvasSize ?? media.canvasSize ?? 512));
 
-    // Fast path: exact original dimensions -> keep original lossless PNG bytes
-    if (w === media.origWidth && h === media.origHeight && media.origBytes) {
-      media.width = w;
-      media.height = h;
+    media.scale = scale;
+    media.scaleX = scaleX;
+    media.scaleY = scaleY;
+    media.rotation = rotation;
+    media.canvasSize = canvasSize;
+
+    // Fast path: untouched transform -> keep original lossless PNG bytes if not oversized
+    const untouched = scale === 100 && scaleX === 100 && scaleY === 100 && rotation === 0;
+    if (untouched && media.origBytes && Math.max(media.origWidth, media.origHeight) <= canvasSize) {
+      media.width = media.origWidth;
+      media.height = media.origHeight;
       media.bytes = media.origBytes;
       media.dataUrl = media.origDataUrl;
-      media.fitMode = mode;
       return media;
     }
 
     const srcImg = await ensureOrigImageLoaded(media);
-    const canvas = document.createElement("canvas");
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext("2d");
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = "high";
-    ctx.clearRect(0, 0, w, h);
-
     const sw = srcImg.naturalWidth;
     const sh = srcImg.naturalHeight;
 
-    if (mode === "pad") {
-      const scale = Math.min(w / sw, h / sh);
-      const dw = sw * scale;
-      const dh = sh * scale;
-      const dx = (w - dw) / 2;
-      const dy = (h - dh) / 2;
-      ctx.drawImage(srcImg, dx, dy, dw, dh);
-    } else if (mode === "crop") {
-      const scale = Math.max(w / sw, h / sh);
-      const dw = sw * scale;
-      const dh = sh * scale;
-      const dx = (w - dw) / 2;
-      const dy = (h - dh) / 2;
-      ctx.drawImage(srcImg, dx, dy, dw, dh);
-    } else {
-      ctx.drawImage(srcImg, 0, 0, w, h);
+    // Render onto a crisp square transparent canvas (canvasSize x canvasSize)
+    // so Barotrauma's scaleToFit=true renders the exact visual size, aspect ratio, and tilt!
+    const canvas = document.createElement("canvas");
+    canvas.width = canvasSize;
+    canvas.height = canvasSize;
+    const ctx = canvas.getContext("2d");
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.clearRect(0, 0, canvasSize, canvasSize);
+
+    const baseFit = Math.min(canvasSize / sw, canvasSize / sh);
+    const drawW = sw * baseFit * (scale / 100) * (scaleX / 100);
+    const drawH = sh * baseFit * (scale / 100) * (scaleY / 100);
+
+    ctx.save();
+    ctx.translate(canvasSize / 2, canvasSize / 2);
+    if (rotation !== 0) {
+      ctx.rotate((rotation * Math.PI) / 180);
     }
+    ctx.drawImage(srcImg, -drawW / 2, -drawH / 2, drawW, drawH);
+    ctx.restore();
 
     const blob = await new Promise((res) => canvas.toBlob(res, "image/png"));
-    if (!blob) throw new Error("Failed to resize PNG.");
+    if (!blob) throw new Error("Failed to render PNG.");
     const buf = await blob.arrayBuffer();
-    media.width = w;
-    media.height = h;
+    media.width = canvasSize;
+    media.height = canvasSize;
     media.bytes = new Uint8Array(buf);
     media.dataUrl = canvas.toDataURL("image/png");
-    media.fitMode = mode;
     return media;
   }
 
@@ -408,16 +426,22 @@
       markDropLoaded.hidden = false;
       markThumb.src = draftMark.dataUrl;
       markFileName.textContent = draftMark.name;
-      const resizedNote =
-        draftMark.origWidth && (draftMark.width !== draftMark.origWidth || draftMark.height !== draftMark.origHeight)
-          ? ` (orig ${draftMark.origWidth}×${draftMark.origHeight})`
-          : "";
-      markFileDims.textContent = `${draftMark.width} × ${draftMark.height} px${resizedNote}`;
+      markFileDims.textContent = `Export: ${draftMark.width} × ${draftMark.height} px (source ${draftMark.origWidth}×${draftMark.origHeight})`;
 
       markResizeBox.hidden = false;
-      markWidthInput.value = String(draftMark.width);
-      markHeightInput.value = String(draftMark.height);
-      markFitMode.value = draftMark.fitMode || "stretch";
+      const sc = draftMark.scale ?? 100;
+      const sx = draftMark.scaleX ?? 100;
+      const sy = draftMark.scaleY ?? 100;
+      const rot = draftMark.rotation ?? 0;
+      markScaleInput.value = String(sc);
+      markScaleVal.textContent = `${sc}%`;
+      markScaleXInput.value = String(sx);
+      markScaleXVal.textContent = `${sx}%`;
+      markScaleYInput.value = String(sy);
+      markScaleYVal.textContent = `${sy}%`;
+      markRotInput.value = String(rot);
+      markRotVal.textContent = `${rot}°`;
+      markQualitySelect.value = String(draftMark.canvasSize || 512);
     } else {
       markDropPrompt.hidden = false;
       markDropLoaded.hidden = true;
@@ -430,9 +454,15 @@
     if (draftHandleType === "custom" && draftCustomHandle) {
       handleResizeBox.hidden = false;
       handleDimsLabel.textContent = `${draftCustomHandle.width} × ${draftCustomHandle.height} px`;
-      handleWidthInput.value = String(draftCustomHandle.width);
-      handleHeightInput.value = String(draftCustomHandle.height);
-      handleFitMode.value = draftCustomHandle.fitMode || "stretch";
+      const sc = draftCustomHandle.scale ?? 100;
+      const sx = draftCustomHandle.scaleX ?? 100;
+      const sy = draftCustomHandle.scaleY ?? 100;
+      handleScaleInput.value = String(sc);
+      handleScaleVal.textContent = `${sc}%`;
+      handleScaleXInput.value = String(sx);
+      handleScaleXVal.textContent = `${sx}%`;
+      handleScaleYInput.value = String(sy);
+      handleScaleYVal.textContent = `${sy}%`;
     } else {
       handleResizeBox.hidden = true;
     }
@@ -660,8 +690,6 @@
     craftTimeInput.value = "10";
     craftSkillInput.value = "0";
     draftIngredients = [{ identifier: "plastic", amount: 1 }, { identifier: "rubber", amount: 1 }];
-    markLockRatio.checked = true;
-    handleLockRatio.checked = true;
 
     updateMarkDropzoneUI();
     renderHandleGrid();
@@ -1076,6 +1104,7 @@ HOW TO INSTALL:
     if (!file) return;
     try {
       draftCustomHandle = await loadImageFileAsPng(file);
+      draftCustomHandle.canvasSize = 256;
       draftHandleType = "custom";
       renderHandleGrid();
       updateHandleResizeUI();
@@ -1086,52 +1115,46 @@ HOW TO INSTALL:
     }
   });
 
-  // Stamp PNG Resize & Aspect Ratio handlers
-  async function applyMarkResize(targetW, targetH, fitMode) {
+  // Stamp PNG Visual Size, Aspect Stretch & Rotation handlers
+  let markRenderSeq = 0;
+  async function applyMarkTransform() {
     if (!draftMark) return;
+    const seq = ++markRenderSeq;
+    const opts = {
+      scale: parseInt(markScaleInput.value, 10) || 100,
+      scaleX: parseInt(markScaleXInput.value, 10) || 100,
+      scaleY: parseInt(markScaleYInput.value, 10) || 100,
+      rotation: parseInt(markRotInput.value, 10) || 0,
+      canvasSize: parseInt(markQualitySelect.value, 10) || 512
+    };
+    markScaleVal.textContent = `${opts.scale}%`;
+    markScaleXVal.textContent = `${opts.scaleX}%`;
+    markScaleYVal.textContent = `${opts.scaleY}%`;
+    markRotVal.textContent = `${opts.rotation}°`;
+
     try {
-      await renderResizedPng(draftMark, targetW, targetH, fitMode || markFitMode.value);
+      await renderTransformedPng(draftMark, opts);
+      if (seq !== markRenderSeq) return;
       updateMarkDropzoneUI();
       updateLivePreview();
     } catch (err) {
-      setStatus(err.message || "Failed to resize stamp PNG.", "error");
+      setStatus(err.message || "Failed to transform stamp PNG.", "error");
     }
   }
 
-  markWidthInput.addEventListener("change", () => {
-    if (!draftMark) return;
-    const newW = Math.max(16, Math.min(2048, parseInt(markWidthInput.value, 10) || draftMark.width));
-    let newH = parseInt(markHeightInput.value, 10) || draftMark.height;
-    if (markLockRatio.checked && draftMark.width > 0) {
-      newH = Math.max(16, Math.min(2048, Math.round(newW * (draftMark.height / draftMark.width))));
-    }
-    applyMarkResize(newW, newH);
-  });
-
-  markHeightInput.addEventListener("change", () => {
-    if (!draftMark) return;
-    const newH = Math.max(16, Math.min(2048, parseInt(markHeightInput.value, 10) || draftMark.height));
-    let newW = parseInt(markWidthInput.value, 10) || draftMark.width;
-    if (markLockRatio.checked && draftMark.height > 0) {
-      newW = Math.max(16, Math.min(2048, Math.round(newH * (draftMark.width / draftMark.height))));
-    }
-    applyMarkResize(newW, newH);
-  });
-
-  markFitMode.addEventListener("change", () => {
-    if (!draftMark) return;
-    applyMarkResize(
-      parseInt(markWidthInput.value, 10) || draftMark.width,
-      parseInt(markHeightInput.value, 10) || draftMark.height,
-      markFitMode.value
-    );
-  });
+  markScaleInput.addEventListener("input", applyMarkTransform);
+  markScaleXInput.addEventListener("input", applyMarkTransform);
+  markScaleYInput.addEventListener("input", applyMarkTransform);
+  markRotInput.addEventListener("input", applyMarkTransform);
+  markQualitySelect.addEventListener("change", applyMarkTransform);
 
   markResizeResetBtn.addEventListener("click", () => {
     if (!draftMark) return;
-    markLockRatio.checked = true;
-    markFitMode.value = "stretch";
-    applyMarkResize(draftMark.origWidth, draftMark.origHeight, "stretch");
+    markScaleInput.value = "100";
+    markScaleXInput.value = "100";
+    markScaleYInput.value = "100";
+    markRotInput.value = "0";
+    applyMarkTransform();
   });
 
   document.querySelectorAll(".preset-btn[data-aspect]").forEach((btn) => {
@@ -1139,80 +1162,68 @@ HOW TO INSTALL:
       if (!draftMark) return;
       const spec = btn.dataset.aspect;
       if (spec === "original") {
-        markLockRatio.checked = true;
-        applyMarkResize(draftMark.origWidth, draftMark.origHeight);
+        markScaleXInput.value = "100";
+        markScaleYInput.value = "100";
+        applyMarkTransform();
         return;
       }
       const [rw, rh] = spec.split(":").map(Number);
       if (!rw || !rh) return;
-      const baseW = Math.max(16, Math.min(2048, parseInt(markWidthInput.value, 10) || draftMark.width));
-      const newH = Math.max(16, Math.min(2048, Math.round(baseW * (rh / rw))));
-      markLockRatio.checked = false;
-      applyMarkResize(baseW, newH);
+      // Compute scaleX / scaleY so the rendered stamp matches exact target aspect ratio rw:rh
+      const origRatio = draftMark.origWidth / draftMark.origHeight;
+      const targetRatio = rw / rh;
+      let sx = 100;
+      let sy = 100;
+      if (targetRatio > origRatio) {
+        // Need wider -> keep width 100%, reduce height
+        sy = Math.max(25, Math.min(100, Math.round((origRatio / targetRatio) * 100)));
+      } else {
+        // Need taller -> keep height 100%, reduce width
+        sx = Math.max(25, Math.min(100, Math.round((targetRatio / origRatio) * 100)));
+      }
+      markScaleXInput.value = String(sx);
+      markScaleYInput.value = String(sy);
+      applyMarkTransform();
     });
   });
 
-  document.querySelectorAll(".preset-btn[data-maxsize]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      if (!draftMark) return;
-      const maxDim = parseInt(btn.dataset.maxsize, 10);
-      if (!maxDim) return;
-      const curW = draftMark.width;
-      const curH = draftMark.height;
-      const ratio = curW / curH;
-      const newW = ratio >= 1 ? maxDim : Math.max(16, Math.round(maxDim * ratio));
-      const newH = ratio >= 1 ? Math.max(16, Math.round(maxDim / ratio)) : maxDim;
-      applyMarkResize(newW, newH);
-    });
-  });
-
-  // Custom Handle PNG Resize handlers
-  async function applyHandleResize(targetW, targetH, fitMode) {
+  // Custom Handle PNG Transform handlers
+  let handleRenderSeq = 0;
+  async function applyHandleTransform() {
     if (!draftCustomHandle) return;
+    const seq = ++handleRenderSeq;
+    const opts = {
+      scale: parseInt(handleScaleInput.value, 10) || 100,
+      scaleX: parseInt(handleScaleXInput.value, 10) || 100,
+      scaleY: parseInt(handleScaleYInput.value, 10) || 100,
+      rotation: 0,
+      canvasSize: 256
+    };
+    handleScaleVal.textContent = `${opts.scale}%`;
+    handleScaleXVal.textContent = `${opts.scaleX}%`;
+    handleScaleYVal.textContent = `${opts.scaleY}%`;
+
     try {
-      await renderResizedPng(draftCustomHandle, targetW, targetH, fitMode || handleFitMode.value);
+      await renderTransformedPng(draftCustomHandle, opts);
+      if (seq !== handleRenderSeq) return;
       renderHandleGrid();
       updateHandleResizeUI();
       updateLivePreview();
     } catch (err) {
-      setStatus(err.message || "Failed to resize handle PNG.", "error");
+      setStatus(err.message || "Failed to transform handle PNG.", "error");
     }
   }
 
-  handleWidthInput.addEventListener("change", () => {
-    if (!draftCustomHandle) return;
-    const newW = Math.max(16, Math.min(1024, parseInt(handleWidthInput.value, 10) || draftCustomHandle.width));
-    let newH = parseInt(handleHeightInput.value, 10) || draftCustomHandle.height;
-    if (handleLockRatio.checked && draftCustomHandle.width > 0) {
-      newH = Math.max(16, Math.min(1024, Math.round(newW * (draftCustomHandle.height / draftCustomHandle.width))));
-    }
-    applyHandleResize(newW, newH);
-  });
-
-  handleHeightInput.addEventListener("change", () => {
-    if (!draftCustomHandle) return;
-    const newH = Math.max(16, Math.min(1024, parseInt(handleHeightInput.value, 10) || draftCustomHandle.height));
-    let newW = parseInt(handleWidthInput.value, 10) || draftCustomHandle.width;
-    if (handleLockRatio.checked && draftCustomHandle.height > 0) {
-      newW = Math.max(16, Math.min(1024, Math.round(newH * (draftCustomHandle.width / draftCustomHandle.height))));
-    }
-    applyHandleResize(newW, newH);
-  });
-
-  handleFitMode.addEventListener("change", () => {
-    if (!draftCustomHandle) return;
-    applyHandleResize(
-      parseInt(handleWidthInput.value, 10) || draftCustomHandle.width,
-      parseInt(handleHeightInput.value, 10) || draftCustomHandle.height,
-      handleFitMode.value
-    );
-  });
+  handleScaleInput.addEventListener("input", applyHandleTransform);
+  handleScaleXInput.addEventListener("input", applyHandleTransform);
+  handleScaleYInput.addEventListener("input", applyHandleTransform);
 
   handleResizeResetBtn.addEventListener("click", () => {
     if (!draftCustomHandle) return;
-    handleLockRatio.checked = true;
-    handleFitMode.value = "stretch";
-    applyHandleResize(draftCustomHandle.origWidth, draftCustomHandle.origHeight, "stretch");
+    handleScaleInput.value = "100";
+    handleScaleXInput.value = "100";
+    handleScaleYInput.value = "100";
+    applyHandleTransform();
   });
 
   // Save / Add Stamp
