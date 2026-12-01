@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Bureaucracy, Please! — Custom Stamp Pack Creator</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <span class="brand-badge" aria-hidden="true">BP</span>
+        <div>
+          <h1>Bureaucracy, Please! <span class="brand-sub">Stamp Pack Creator</span></h1>
+          <p class="tagline">Create multiplayer-ready Barotrauma v1.15 add-on stamp packs — no XML editing required.</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="exportZipBtn" class="btn btn-primary" type="button" disabled>
+          Download Mod Pack (.zip)
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- LEFT COLUMN: PACK + STAMP EDITOR -->
+    <section class="editor-column" aria-label="Stamp editor">
+      <!-- Pack Metadata -->
+      <div class="card">
+        <div class="card-header">
+          <h2>1. Add-on Pack Settings</h2>
+          <span class="pill">XML-only &bull; MP Auto-Download</span>
+        </div>
+        <div class="grid-3">
+          <label class="field span-2">
+            <span>Mod Pack Name</span>
+            <input id="packName" type="text" value="Custom Bureaucracy Stamps" maxlength="64" required />
+          </label>
+          <label class="field">
+            <span>Mod Version</span>
+            <input id="packVersion" type="text" value="1.0.0" maxlength="16" />
+          </label>
+        </div>
+        <p class="hint">
+          Generated packs depend on <strong>Bureaucracy, Please!</strong> (Workshop ID <code>3816792754</code>) and contain zero C# code, so multiplayer servers automatically send them to joining players.
+        </p>
+      </div>
+
+      <!-- Stamp Editor Form -->
+      <form id="stampForm" class="card" novalidate>
+        <div class="card-header">
+          <h2 id="editorTitle">2. Design a Stamp</h2>
+          <button id="newStampBtn" class="btn btn-ghost btn-sm" type="button" hidden>+ New Stamp</button>
+        </div>
+
+        <div class="grid-2">
+          <label class="field">
+            <span>Stamp Name (English) *</span>
+            <input id="stampName" type="text" placeholder="e.g. Security Cleared" maxlength="64" required />
+          </label>
+          <label class="field">
+            <span>Item Identifier</span>
+            <input id="stampId" type="text" placeholder="auto-generated" maxlength="64" pattern="[a-z0-9_]+" />
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Description (English)</span>
+          <input id="stampDesc" type="text" placeholder="e.g. Approved by Head of Security." maxlength="160" />
+        </label>
+
+        <details class="sub-details">
+          <summary>Optional Russian Localization (Русский)</summary>
+          <div class="grid-2 sub-details-body">
+            <label class="field">
+              <span>Название печати (RU)</span>
+              <input id="stampNameRu" type="text" placeholder="Например: Печать службы безопасности" maxlength="64" />
+            </label>
+            <label class="field">
+              <span>Описание (RU)</span>
+              <input id="stampDescRu" type="text" placeholder="Одобрено службой безопасности." maxlength="160" />
+            </label>
+          </div>
+        </details>
+
+        <!-- Stamp Mark PNG Dropzone -->
+        <div class="field">
+          <span>Stamp Imprint PNG (appears on paper) *</span>
+          <div id="markDropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload stamp imprint PNG">
+            <input id="markFileInput" type="file" accept="image/png,image/webp,image/jpeg" hidden />
+            <div id="markDropPrompt" class="dropzone-prompt">
+              <strong>Drop your stamp PNG here</strong> or <span class="link-like">browse files</span>
+              <small>Transparent PNG recommended (e.g. 256&times;256 to 512&times;512). Exact dimensions are auto-detected.</small>
+            </div>
+            <div id="markDropLoaded" class="dropzone-loaded" hidden>
+              <img id="markThumb" alt="Uploaded stamp imprint preview" />
+              <div class="dropzone-meta">
+                <strong id="markFileName">stamp.png</strong>
+                <span id="markFileDims">256 &times; 256 px</span>
+              </div>
+              <button id="changeMarkBtn" class="btn btn-ghost btn-sm" type="button">Replace</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Stamp Style & Position -->
+        <div class="field">
+          <span>Stamp Size &amp; Type</span>
+          <div class="segmented" role="radiogroup" aria-label="Stamp type">
+            <label class="seg-option">
+              <input type="radio" name="stampKind" value="BureauStamp" checked />
+              <span>
+                <strong>Regular Stamp</strong>
+                <small>35% size (like Accepted / Denied)</small>
+              </span>
+            </label>
+            <label class="seg-option">
+              <input type="radio" name="stampKind" value="BureauStampAdmin" />
+              <span>
+                <strong>Corner Seal</strong>
+                <small>20% size (like Captain / Coalition)</small>
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <label class="field">
+            <span>Paper Position X: <strong id="posXVal">0.35</strong></span>
+            <input id="posX" type="range" min="0" max="0.80" step="0.01" value="0.35" />
+          </label>
+          <label class="field">
+            <span>Paper Position Y: <strong id="posYVal">0.70</strong></span>
+            <input id="posY" type="range" min="0" max="0.82" step="0.01" value="0.70" />
+          </label>
+        </div>
+
+        <!-- Handle Item Texture Picker -->
+        <div class="field">
+          <span>Stamp Item Handle Texture (in inventory / hand)</span>
+          <div id="handleGrid" class="handle-grid" role="radiogroup" aria-label="Handle texture">
+            <!-- Populated by app.js -->
+          </div>
+          <input id="customHandleInput" type="file" accept="image/png,image/webp,image/jpeg" hidden />
+        </div>
+
+        <!-- Merchant Settings -->
+        <div class="merchant-box">
+          <label class="checkbox-row">
+            <input id="soldAtMerchants" type="checkbox" checked />
+            <span><strong>Sold at Outpost Merchants</strong> <small>(uncheck for Submarine Editor / Admin spawn only)</small></span>
+          </label>
+          <div id="merchantControls" class="merchant-controls">
+            <div class="grid-2">
+              <label class="field">
+                <span>Base Price (Marks)</span>
+                <input id="basePrice" type="number" min="1" max="5000" value="35" />
+              </label>
+              <label class="field">
+                <span>Stock per Store (Min / Max)</span>
+                <div class="inline-pair">
+                  <input id="minAvail" type="number" min="1" max="20" value="1" aria-label="Minimum stock" />
+                  <span>to</span>
+                  <input id="maxAvail" type="number" min="1" max="30" value="2" aria-label="Maximum stock" />
+                </div>
+              </label>
+            </div>
+            <div class="store-chips" aria-label="Stores selling this stamp">
+              <label class="chip"><input type="checkbox" data-store="merchantoutpost" checked /> Outpost</label>
+              <label class="chip"><input type="checkbox" data-store="merchantcity" checked /> City</label>
+              <label class="chip"><input type="checkbox" data-store="merchantresearch" checked /> Research</label>
+              <label class="chip"><input type="checkbox" data-store="merchantmilitary" checked /> Military</label>
+              <label class="chip"><input type="checkbox" data-store="merchantmine" /> Mine</label>
+            </div>
+          </div>
+        </div>
+
+        <div id="formStatus" class="status-msg" role="status" aria-live="polite"></div>
+
+        <div class="form-actions">
+          <button id="saveStampBtn" class="btn btn-accent" type="submit">Add Stamp to Pack</button>
+          <button id="resetFormBtn" class="btn btn-ghost" type="button">Clear Form</button>
+        </div>
+      </form>
+
+      <!-- Pack Stamp List -->
+      <div class="card">
+        <div class="card-header">
+          <h2>3. Stamps in Pack (<span id="packCount">0</span>)</h2>
+          <button id="clearPackBtn" class="btn btn-danger btn-sm" type="button" hidden>Clear All</button>
+        </div>
+        <div id="packList" class="pack-list">
+          <p class="empty-state">No stamps added yet. Upload a stamp PNG above and click <strong>Add Stamp to Pack</strong>.</p>
+        </div>
+      </div>
+
+      <!-- XML Preview -->
+      <details class="card xml-preview-card">
+        <summary>Inspect Generated Barotrauma XML</summary>
+        <div class="xml-tabs">
+          <button class="xml-tab active" data-xml-tab="filelist" type="button">filelist.xml</button>
+          <button class="xml-tab" data-xml-tab="items" type="button">custom_stamps.xml</button>
+          <button class="xml-tab" data-xml-tab="english" type="button">English.xml</button>
+          <button class="xml-tab" data-xml-tab="russian" type="button">Russian.xml</button>
+        </div>
+        <pre id="xmlPreviewCode" class="xml-code"></pre>
+      </details>
+    </section>
+
+    <!-- RIGHT COLUMN: LIVE PAPER + INVENTORY PREVIEW -->
+    <aside class="preview-column" aria-label="Live in-game preview">
+      <div class="preview-sticky">
+        <div class="card preview-card">
+          <div class="card-header">
+            <h2>Live In-Game Preview</h2>
+            <span class="pill pill-muted">Drag stamp to position</span>
+          </div>
+
+          <div class="paper-stage">
+            <div id="paperSheet" class="paper-sheet">
+              <div class="paper-title">COALITION INSPECTION REPORT</div>
+              <div class="paper-divider"></div>
+              <div class="paper-body">
+                <p><strong>To:</strong> Station Administrator</p>
+                <p><strong>From:</strong> Submarine Crew</p>
+                <p><strong>Subject:</strong> Cargo &amp; Crew Clearance</p>
+                <p class="paper-filler">All reactor fuel rods, diving gear, and ballast logs have been verified in accordance with Europan Bureaucracy Directive 14-B.</p>
+              </div>
+              <div class="paper-sigs">
+                <div class="paper-sigs-label">SIGNATURES:</div>
+                <div class="paper-sig-line">&#x270D; Avery Banks</div>
+              </div>
+              <div id="stampOverlay" class="stamp-overlay" hidden>
+                <img id="stampOverlayImg" alt="Stamp placement preview on paper" draggable="false" />
+              </div>
+              <div class="paper-btns" aria-hidden="true">
+                <div class="paper-btn-mock">CLOSE</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Inventory Item Slot Preview -->
+          <div class="inv-preview">
+            <div class="inv-slot">
+              <img id="invHandleImg" alt="Stamp item inventory icon" />
+            </div>
+            <div class="inv-tooltip">
+              <div id="invName" class="inv-name">Your Stamp Name</div>
+              <div id="invModTag" class="inv-mod-tag">Custom Bureaucracy Stamps</div>
+              <div id="invDesc" class="inv-desc">Stamp description appears here in Barotrauma tooltips.</div>
+              <div id="invPrice" class="inv-price">35 mk &bull; Sold at Outpost, City, Research, Military</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card howto-card">
+          <h3>How to Use in Multiplayer</h3>
+          <ol>
+            <li>Click <strong>Download Mod Pack (.zip)</strong> and extract the folder into <code>Barotrauma/LocalMods/</code>.</li>
+            <li>In Barotrauma's Mods menu, enable <strong>LuaCsForBarotrauma</strong>, <strong>Bureaucracy, Please!</strong>, and your new stamp pack.</li>
+            <li>Host your server — joining friends will <strong>automatically download</strong> your custom stamp pack from the server!</li>
+          </ol>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script src="assets/embedded_assets.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
