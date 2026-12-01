@@ -51,12 +51,25 @@
   const markFileName = $("markFileName");
   const markFileDims = $("markFileDims");
   const changeMarkBtn = $("changeMarkBtn");
+  const markResizeBox = $("markResizeBox");
+  const markWidthInput = $("markWidthInput");
+  const markHeightInput = $("markHeightInput");
+  const markLockRatio = $("markLockRatio");
+  const markFitMode = $("markFitMode");
+  const markResizeResetBtn = $("markResizeResetBtn");
   const posXInput = $("posX");
   const posYInput = $("posY");
   const posXVal = $("posXVal");
   const posYVal = $("posYVal");
   const handleGrid = $("handleGrid");
   const customHandleInput = $("customHandleInput");
+  const handleResizeBox = $("handleResizeBox");
+  const handleDimsLabel = $("handleDimsLabel");
+  const handleWidthInput = $("handleWidthInput");
+  const handleHeightInput = $("handleHeightInput");
+  const handleLockRatio = $("handleLockRatio");
+  const handleFitMode = $("handleFitMode");
+  const handleResizeResetBtn = $("handleResizeResetBtn");
   const soldAtMerchantsInput = $("soldAtMerchants");
   const merchantControls = $("merchantControls");
   const basePriceInput = $("basePrice");
@@ -181,12 +194,19 @@
           // Keep exact bytes if already PNG; otherwise re-encode via canvas to PNG.
           if (file.type === "image/png" || file.name.toLowerCase().endsWith(".png")) {
             const buf = await file.arrayBuffer();
+            const rawBytes = new Uint8Array(buf);
             resolve({
               name: file.name,
               width,
               height,
-              bytes: new Uint8Array(buf),
-              dataUrl
+              bytes: rawBytes,
+              dataUrl,
+              origWidth: width,
+              origHeight: height,
+              origBytes: rawBytes,
+              origDataUrl: dataUrl,
+              origImg: img,
+              fitMode: "stretch"
             });
           } else {
             const canvas = document.createElement("canvas");
@@ -200,14 +220,21 @@
                 return;
               }
               const buf = await blob.arrayBuffer();
+              const rawBytes = new Uint8Array(buf);
               const pngUrl = canvas.toDataURL("image/png");
               const baseName = file.name.replace(/\.[^.]+$/, "") + ".png";
               resolve({
                 name: baseName,
                 width,
                 height,
-                bytes: new Uint8Array(buf),
-                dataUrl: pngUrl
+                bytes: rawBytes,
+                dataUrl: pngUrl,
+                origWidth: width,
+                origHeight: height,
+                origBytes: rawBytes,
+                origDataUrl: pngUrl,
+                origImg: img,
+                fitMode: "stretch"
               });
             }, "image/png");
           }
@@ -216,6 +243,77 @@
       };
       reader.readAsDataURL(file);
     });
+  }
+
+  function ensureOrigImageLoaded(media) {
+    if (media.origImg && media.origImg.complete && media.origImg.naturalWidth > 0) {
+      return Promise.resolve(media.origImg);
+    }
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        media.origImg = img;
+        resolve(img);
+      };
+      img.onerror = () => reject(new Error("Could not decode source image."));
+      img.src = media.origDataUrl || media.dataUrl;
+    });
+  }
+
+  async function renderResizedPng(media, targetW, targetH, fitMode) {
+    const w = Math.max(16, Math.min(2048, Math.round(targetW) || media.origWidth));
+    const h = Math.max(16, Math.min(2048, Math.round(targetH) || media.origHeight));
+    const mode = fitMode || "stretch";
+
+    // Fast path: exact original dimensions -> keep original lossless PNG bytes
+    if (w === media.origWidth && h === media.origHeight && media.origBytes) {
+      media.width = w;
+      media.height = h;
+      media.bytes = media.origBytes;
+      media.dataUrl = media.origDataUrl;
+      media.fitMode = mode;
+      return media;
+    }
+
+    const srcImg = await ensureOrigImageLoaded(media);
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.clearRect(0, 0, w, h);
+
+    const sw = srcImg.naturalWidth;
+    const sh = srcImg.naturalHeight;
+
+    if (mode === "pad") {
+      const scale = Math.min(w / sw, h / sh);
+      const dw = sw * scale;
+      const dh = sh * scale;
+      const dx = (w - dw) / 2;
+      const dy = (h - dh) / 2;
+      ctx.drawImage(srcImg, dx, dy, dw, dh);
+    } else if (mode === "crop") {
+      const scale = Math.max(w / sw, h / sh);
+      const dw = sw * scale;
+      const dh = sh * scale;
+      const dx = (w - dw) / 2;
+      const dy = (h - dh) / 2;
+      ctx.drawImage(srcImg, dx, dy, dw, dh);
+    } else {
+      ctx.drawImage(srcImg, 0, 0, w, h);
+    }
+
+    const blob = await new Promise((res) => canvas.toBlob(res, "image/png"));
+    if (!blob) throw new Error("Failed to resize PNG.");
+    const buf = await blob.arrayBuffer();
+    media.width = w;
+    media.height = h;
+    media.bytes = new Uint8Array(buf);
+    media.dataUrl = canvas.toDataURL("image/png");
+    media.fitMode = mode;
+    return media;
   }
 
   // ================= HANDLE PICKER =================
@@ -232,6 +330,7 @@
       btn.addEventListener("click", () => {
         draftHandleType = preset.id;
         renderHandleGrid();
+        updateHandleResizeUI();
         updateLivePreview();
       });
       handleGrid.appendChild(btn);
@@ -309,11 +408,33 @@
       markDropLoaded.hidden = false;
       markThumb.src = draftMark.dataUrl;
       markFileName.textContent = draftMark.name;
-      markFileDims.textContent = `${draftMark.width} × ${draftMark.height} px`;
+      const resizedNote =
+        draftMark.origWidth && (draftMark.width !== draftMark.origWidth || draftMark.height !== draftMark.origHeight)
+          ? ` (orig ${draftMark.origWidth}×${draftMark.origHeight})`
+          : "";
+      markFileDims.textContent = `${draftMark.width} × ${draftMark.height} px${resizedNote}`;
+
+      markResizeBox.hidden = false;
+      markWidthInput.value = String(draftMark.width);
+      markHeightInput.value = String(draftMark.height);
+      markFitMode.value = draftMark.fitMode || "stretch";
     } else {
       markDropPrompt.hidden = false;
       markDropLoaded.hidden = true;
       markThumb.removeAttribute("src");
+      markResizeBox.hidden = true;
+    }
+  }
+
+  function updateHandleResizeUI() {
+    if (draftHandleType === "custom" && draftCustomHandle) {
+      handleResizeBox.hidden = false;
+      handleDimsLabel.textContent = `${draftCustomHandle.width} × ${draftCustomHandle.height} px`;
+      handleWidthInput.value = String(draftCustomHandle.width);
+      handleHeightInput.value = String(draftCustomHandle.height);
+      handleFitMode.value = draftCustomHandle.fitMode || "stretch";
+    } else {
+      handleResizeBox.hidden = true;
     }
   }
 
@@ -500,6 +621,7 @@
 
     updateMarkDropzoneUI();
     renderHandleGrid();
+    updateHandleResizeUI();
     renderIngredients();
     updateLivePreview();
     renderPackList();
@@ -538,9 +660,12 @@
     craftTimeInput.value = "10";
     craftSkillInput.value = "0";
     draftIngredients = [{ identifier: "plastic", amount: 1 }, { identifier: "rubber", amount: 1 }];
+    markLockRatio.checked = true;
+    handleLockRatio.checked = true;
 
     updateMarkDropzoneUI();
     renderHandleGrid();
+    updateHandleResizeUI();
     renderIngredients();
     updateLivePreview();
     renderPackList();
@@ -953,11 +1078,141 @@ HOW TO INSTALL:
       draftCustomHandle = await loadImageFileAsPng(file);
       draftHandleType = "custom";
       renderHandleGrid();
+      updateHandleResizeUI();
       updateLivePreview();
       setStatus(`Loaded custom handle "${draftCustomHandle.name}" (${draftCustomHandle.width}×${draftCustomHandle.height} px).`, "ok");
     } catch (err) {
       setStatus(err.message || "Failed to load handle image.", "error");
     }
+  });
+
+  // Stamp PNG Resize & Aspect Ratio handlers
+  async function applyMarkResize(targetW, targetH, fitMode) {
+    if (!draftMark) return;
+    try {
+      await renderResizedPng(draftMark, targetW, targetH, fitMode || markFitMode.value);
+      updateMarkDropzoneUI();
+      updateLivePreview();
+    } catch (err) {
+      setStatus(err.message || "Failed to resize stamp PNG.", "error");
+    }
+  }
+
+  markWidthInput.addEventListener("change", () => {
+    if (!draftMark) return;
+    const newW = Math.max(16, Math.min(2048, parseInt(markWidthInput.value, 10) || draftMark.width));
+    let newH = parseInt(markHeightInput.value, 10) || draftMark.height;
+    if (markLockRatio.checked && draftMark.width > 0) {
+      newH = Math.max(16, Math.min(2048, Math.round(newW * (draftMark.height / draftMark.width))));
+    }
+    applyMarkResize(newW, newH);
+  });
+
+  markHeightInput.addEventListener("change", () => {
+    if (!draftMark) return;
+    const newH = Math.max(16, Math.min(2048, parseInt(markHeightInput.value, 10) || draftMark.height));
+    let newW = parseInt(markWidthInput.value, 10) || draftMark.width;
+    if (markLockRatio.checked && draftMark.height > 0) {
+      newW = Math.max(16, Math.min(2048, Math.round(newH * (draftMark.width / draftMark.height))));
+    }
+    applyMarkResize(newW, newH);
+  });
+
+  markFitMode.addEventListener("change", () => {
+    if (!draftMark) return;
+    applyMarkResize(
+      parseInt(markWidthInput.value, 10) || draftMark.width,
+      parseInt(markHeightInput.value, 10) || draftMark.height,
+      markFitMode.value
+    );
+  });
+
+  markResizeResetBtn.addEventListener("click", () => {
+    if (!draftMark) return;
+    markLockRatio.checked = true;
+    markFitMode.value = "stretch";
+    applyMarkResize(draftMark.origWidth, draftMark.origHeight, "stretch");
+  });
+
+  document.querySelectorAll(".preset-btn[data-aspect]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (!draftMark) return;
+      const spec = btn.dataset.aspect;
+      if (spec === "original") {
+        markLockRatio.checked = true;
+        applyMarkResize(draftMark.origWidth, draftMark.origHeight);
+        return;
+      }
+      const [rw, rh] = spec.split(":").map(Number);
+      if (!rw || !rh) return;
+      const baseW = Math.max(16, Math.min(2048, parseInt(markWidthInput.value, 10) || draftMark.width));
+      const newH = Math.max(16, Math.min(2048, Math.round(baseW * (rh / rw))));
+      markLockRatio.checked = false;
+      applyMarkResize(baseW, newH);
+    });
+  });
+
+  document.querySelectorAll(".preset-btn[data-maxsize]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (!draftMark) return;
+      const maxDim = parseInt(btn.dataset.maxsize, 10);
+      if (!maxDim) return;
+      const curW = draftMark.width;
+      const curH = draftMark.height;
+      const ratio = curW / curH;
+      const newW = ratio >= 1 ? maxDim : Math.max(16, Math.round(maxDim * ratio));
+      const newH = ratio >= 1 ? Math.max(16, Math.round(maxDim / ratio)) : maxDim;
+      applyMarkResize(newW, newH);
+    });
+  });
+
+  // Custom Handle PNG Resize handlers
+  async function applyHandleResize(targetW, targetH, fitMode) {
+    if (!draftCustomHandle) return;
+    try {
+      await renderResizedPng(draftCustomHandle, targetW, targetH, fitMode || handleFitMode.value);
+      renderHandleGrid();
+      updateHandleResizeUI();
+      updateLivePreview();
+    } catch (err) {
+      setStatus(err.message || "Failed to resize handle PNG.", "error");
+    }
+  }
+
+  handleWidthInput.addEventListener("change", () => {
+    if (!draftCustomHandle) return;
+    const newW = Math.max(16, Math.min(1024, parseInt(handleWidthInput.value, 10) || draftCustomHandle.width));
+    let newH = parseInt(handleHeightInput.value, 10) || draftCustomHandle.height;
+    if (handleLockRatio.checked && draftCustomHandle.width > 0) {
+      newH = Math.max(16, Math.min(1024, Math.round(newW * (draftCustomHandle.height / draftCustomHandle.width))));
+    }
+    applyHandleResize(newW, newH);
+  });
+
+  handleHeightInput.addEventListener("change", () => {
+    if (!draftCustomHandle) return;
+    const newH = Math.max(16, Math.min(1024, parseInt(handleHeightInput.value, 10) || draftCustomHandle.height));
+    let newW = parseInt(handleWidthInput.value, 10) || draftCustomHandle.width;
+    if (handleLockRatio.checked && draftCustomHandle.height > 0) {
+      newW = Math.max(16, Math.min(1024, Math.round(newH * (draftCustomHandle.width / draftCustomHandle.height))));
+    }
+    applyHandleResize(newW, newH);
+  });
+
+  handleFitMode.addEventListener("change", () => {
+    if (!draftCustomHandle) return;
+    applyHandleResize(
+      parseInt(handleWidthInput.value, 10) || draftCustomHandle.width,
+      parseInt(handleHeightInput.value, 10) || draftCustomHandle.height,
+      handleFitMode.value
+    );
+  });
+
+  handleResizeResetBtn.addEventListener("click", () => {
+    if (!draftCustomHandle) return;
+    handleLockRatio.checked = true;
+    handleFitMode.value = "stretch";
+    applyHandleResize(draftCustomHandle.origWidth, draftCustomHandle.origHeight, "stretch");
   });
 
   // Save / Add Stamp
@@ -1110,6 +1365,7 @@ HOW TO INSTALL:
 
   // Init
   renderHandleGrid();
+  updateHandleResizeUI();
   renderIngredients();
   updateMarkDropzoneUI();
   updateLivePreview();

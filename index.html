@@ -103,6 +103,50 @@
               <button id="changeMarkBtn" class="btn btn-ghost btn-sm" type="button">Replace</button>
             </div>
           </div>
+
+          <!-- Stamp PNG Resize & Aspect Ratio Controls -->
+          <div id="markResizeBox" class="resize-box" hidden>
+            <div class="resize-header">
+              <span>Resize &amp; Aspect Ratio</span>
+              <button id="markResizeResetBtn" class="btn btn-ghost btn-sm" type="button">Reset Original</button>
+            </div>
+            <div class="resize-dims-row">
+              <label class="field-inline">
+                <span>W (px)</span>
+                <input id="markWidthInput" type="number" min="16" max="2048" value="256" />
+              </label>
+              <span class="dims-x" aria-hidden="true">&times;</span>
+              <label class="field-inline">
+                <span>H (px)</span>
+                <input id="markHeightInput" type="number" min="16" max="2048" value="256" />
+              </label>
+              <label class="checkbox-row lock-ratio-label">
+                <input id="markLockRatio" type="checkbox" checked />
+                <span>Lock ratio</span>
+              </label>
+            </div>
+            <div class="resize-presets-row">
+              <span class="preset-label">Aspect:</span>
+              <button class="preset-btn" data-aspect="original" type="button">Original</button>
+              <button class="preset-btn" data-aspect="1:1" type="button">1:1</button>
+              <button class="preset-btn" data-aspect="4:3" type="button">4:3</button>
+              <button class="preset-btn" data-aspect="3:2" type="button">3:2</button>
+              <button class="preset-btn" data-aspect="16:9" type="button">16:9</button>
+              <button class="preset-btn" data-aspect="2:1" type="button">2:1</button>
+            </div>
+            <div class="resize-presets-row">
+              <span class="preset-label">Max size:</span>
+              <button class="preset-btn" data-maxsize="128" type="button">128px</button>
+              <button class="preset-btn" data-maxsize="256" type="button">256px</button>
+              <button class="preset-btn" data-maxsize="512" type="button">512px</button>
+              <span class="preset-label preset-sep">Fit:</span>
+              <select id="markFitMode" class="fit-select" aria-label="Resize fit mode">
+                <option value="stretch">Stretch</option>
+                <option value="pad">Pad (Transparent)</option>
+                <option value="crop">Crop (Fill)</option>
+              </select>
+            </div>
+          </div>
         </div>
 
         <!-- Stamp Style & Position -->
@@ -144,6 +188,32 @@
             <!-- Populated by app.js -->
           </div>
           <input id="customHandleInput" type="file" accept="image/png,image/webp,image/jpeg" hidden />
+          <div id="handleResizeBox" class="resize-box" hidden>
+            <div class="resize-header">
+              <span>Custom Handle Size (<span id="handleDimsLabel">256 &times; 256 px</span>)</span>
+              <button id="handleResizeResetBtn" class="btn btn-ghost btn-sm" type="button">Reset</button>
+            </div>
+            <div class="resize-dims-row">
+              <label class="field-inline">
+                <span>W (px)</span>
+                <input id="handleWidthInput" type="number" min="16" max="1024" value="256" />
+              </label>
+              <span class="dims-x" aria-hidden="true">&times;</span>
+              <label class="field-inline">
+                <span>H (px)</span>
+                <input id="handleHeightInput" type="number" min="16" max="1024" value="224" />
+              </label>
+              <label class="checkbox-row lock-ratio-label">
+                <input id="handleLockRatio" type="checkbox" checked />
+                <span>Lock ratio</span>
+              </label>
+              <select id="handleFitMode" class="fit-select" aria-label="Handle resize fit mode">
+                <option value="stretch">Stretch</option>
+                <option value="pad">Pad</option>
+                <option value="crop">Crop</option>
+              </select>
+            </div>
+          </div>
         </div>
 
         <!-- Merchant Settings -->
