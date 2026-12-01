@@ -177,6 +177,64 @@
           </div>
         </div>
 
+        <!-- Deconstruct / Destructible Option -->
+        <div class="merchant-box">
+          <label class="checkbox-row">
+            <input id="isDestructible" type="checkbox" />
+            <span><strong>Destructible in Deconstructor</strong> <small>(can be destroyed into nothing in a deconstructor)</small></span>
+          </label>
+          <div id="deconstructControls" class="merchant-controls" hidden>
+            <label class="field">
+              <span>Deconstruct Time (seconds)</span>
+              <input id="deconstructTime" type="number" min="0.5" max="60" step="0.5" value="5" />
+            </label>
+          </div>
+        </div>
+
+        <!-- Craftable Option -->
+        <div class="merchant-box">
+          <label class="checkbox-row">
+            <input id="isCraftable" type="checkbox" />
+            <span><strong>Craftable in Fabricator</strong> <small>(choose required materials and amounts)</small></span>
+          </label>
+          <div id="craftControls" class="merchant-controls" hidden>
+            <div class="grid-2">
+              <label class="field">
+                <span>Fabrication Time (seconds)</span>
+                <input id="craftTime" type="number" min="1" max="120" value="10" />
+              </label>
+              <label class="field">
+                <span>Mechanical Skill Required (0 = none)</span>
+                <input id="craftSkill" type="number" min="0" max="100" value="0" />
+              </label>
+            </div>
+            <div class="field">
+              <span>Required Ingredients</span>
+              <div id="ingredientsList" class="ingredients-list"></div>
+              <button id="addIngredientBtn" class="btn btn-ghost btn-sm" type="button">+ Add Ingredient</button>
+            </div>
+            <datalist id="baroMaterialsList">
+              <option value="plastic">Plastic</option>
+              <option value="iron">Iron</option>
+              <option value="steel">Steel Bar</option>
+              <option value="rubber">Rubber</option>
+              <option value="carbon">Carbon</option>
+              <option value="organicfiber">Organic Fiber</option>
+              <option value="aluminium">Aluminium</option>
+              <option value="copper">Copper</option>
+              <option value="tin">Tin</option>
+              <option value="lead">Lead</option>
+              <option value="silicon">Silicon</option>
+              <option value="titanium">Titanium</option>
+              <option value="titaniumaluminiumalloy">Titanium-Aluminium Alloy</option>
+              <option value="fpgacircuit">FPGA Circuit</option>
+              <option value="wire">Wire</option>
+              <option value="ethanol">Ethanol</option>
+              <option value="bureau_paper">Paper (Bureaucracy, Please!)</option>
+            </datalist>
+          </div>
+        </div>
+
         <div id="formStatus" class="status-msg" role="status" aria-live="polite"></div>
 
         <div class="form-actions">

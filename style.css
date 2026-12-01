@@ -490,6 +490,26 @@ input[type="range"] {
   background: rgba(78, 161, 224, 0.14);
 }
 
+/* Craft Ingredients */
+.ingredients-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin-bottom: 0.5rem;
+}
+
+.ingredient-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 84px auto;
+  gap: 0.45rem;
+  align-items: center;
+}
+
+.ingredient-row input {
+  padding: 0.45rem 0.6rem;
+  font-size: 0.86rem;
+}
+
 /* Buttons */
 .btn {
   display: inline-flex;

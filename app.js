@@ -28,6 +28,7 @@
   let draftMark = null; // { name, width, height, bytes: Uint8Array, dataUrl }
   let draftHandleType = "handle_red"; // preset id or "custom"
   let draftCustomHandle = null; // { name, width, height, bytes: Uint8Array, dataUrl }
+  let draftIngredients = [{ identifier: "plastic", amount: 1 }, { identifier: "rubber", amount: 1 }];
 
   // DOM refs
   const $ = (id) => document.getElementById(id);
@@ -61,6 +62,15 @@
   const basePriceInput = $("basePrice");
   const minAvailInput = $("minAvail");
   const maxAvailInput = $("maxAvail");
+  const isDestructibleInput = $("isDestructible");
+  const deconstructControls = $("deconstructControls");
+  const deconstructTimeInput = $("deconstructTime");
+  const isCraftableInput = $("isCraftable");
+  const craftControls = $("craftControls");
+  const craftTimeInput = $("craftTime");
+  const craftSkillInput = $("craftSkill");
+  const ingredientsList = $("ingredientsList");
+  const addIngredientBtn = $("addIngredientBtn");
   const formStatus = $("formStatus");
   const saveStampBtn = $("saveStampBtn");
   const resetFormBtn = $("resetFormBtn");
@@ -243,6 +253,54 @@
     handleGrid.appendChild(customBtn);
   }
 
+  // ================= CRAFT INGREDIENTS =================
+
+  function renderIngredients() {
+    ingredientsList.innerHTML = "";
+    draftIngredients.forEach((ing, idx) => {
+      const row = document.createElement("div");
+      row.className = "ingredient-row";
+
+      const itemInput = document.createElement("input");
+      itemInput.type = "text";
+      itemInput.setAttribute("list", "baroMaterialsList");
+      itemInput.placeholder = "Item identifier (e.g. plastic, iron)";
+      itemInput.value = ing.identifier;
+      itemInput.setAttribute("aria-label", `Ingredient ${idx + 1} item identifier`);
+      itemInput.addEventListener("input", () => {
+        draftIngredients[idx].identifier = itemInput.value.trim().toLowerCase();
+        updateLivePreview();
+      });
+
+      const amtInput = document.createElement("input");
+      amtInput.type = "number";
+      amtInput.min = "1";
+      amtInput.max = "99";
+      amtInput.value = String(ing.amount || 1);
+      amtInput.setAttribute("aria-label", `Ingredient ${idx + 1} amount`);
+      amtInput.addEventListener("input", () => {
+        draftIngredients[idx].amount = Math.max(1, Math.min(99, parseInt(amtInput.value, 10) || 1));
+        updateLivePreview();
+      });
+
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "btn btn-danger btn-sm";
+      delBtn.textContent = "×";
+      delBtn.title = "Remove ingredient";
+      delBtn.disabled = draftIngredients.length <= 1;
+      delBtn.addEventListener("click", () => {
+        if (draftIngredients.length <= 1) return;
+        draftIngredients.splice(idx, 1);
+        renderIngredients();
+        updateLivePreview();
+      });
+
+      row.append(itemInput, amtInput, delBtn);
+      ingredientsList.appendChild(row);
+    });
+  }
+
   // ================= LIVE PREVIEW =================
 
   function updateMarkDropzoneUI() {
@@ -291,15 +349,22 @@
     invModTag.textContent = packNameInput.value.trim() || "Custom Bureaucracy Stamps";
     invDesc.textContent = stampDescInput.value.trim() || "Stamp description appears here in Barotrauma tooltips.";
 
+    const metaParts = [];
     if (soldAtMerchantsInput.checked) {
       const price = Math.max(1, parseInt(basePriceInput.value, 10) || 35);
       const stores = getSelectedStores().map((s) => STORE_LABELS[s] || s);
-      invPrice.textContent = stores.length
-        ? `${price} mk • Sold at ${stores.join(", ")}`
-        : `${price} mk • Select at least one store`;
+      metaParts.push(stores.length ? `${price} mk (${stores.join(", ")})` : `${price} mk (no store selected)`);
     } else {
-      invPrice.textContent = "Not sold at merchants (Sub Editor / Admin spawn only)";
+      metaParts.push("Not sold at merchants");
     }
+    if (isCraftableInput.checked) {
+      const validIngs = draftIngredients.filter((i) => i.identifier.trim());
+      metaParts.push(validIngs.length ? `Craftable (${validIngs.map((i) => `${i.amount}× ${i.identifier}`).join(", ")})` : "Craftable");
+    }
+    if (isDestructibleInput.checked) {
+      metaParts.push("Destructible");
+    }
+    invPrice.textContent = metaParts.join(" • ");
 
     updateXmlPreview();
   }
@@ -360,6 +425,10 @@
       const handleSrc = st.handleType === "custom" ? st.customHandle.dataUrl : presetDataUrl(st.handleType);
       const kindLabel = st.kind === "BureauStampAdmin" ? "Corner Seal" : "Regular";
       const priceLabel = st.soldAtMerchants ? `${st.basePrice} mk` : "Not sold";
+      const flags = [];
+      if (st.isCraftable) flags.push("Craftable");
+      if (st.isDestructible) flags.push("Destructible");
+      const flagSuffix = flags.length ? ` &bull; ${flags.join(" &bull; ")}` : "";
 
       row.innerHTML = `
         <div class="pack-item-thumbs">
@@ -368,7 +437,7 @@
         </div>
         <div class="pack-item-info">
           <strong>${escapeXml(st.name)}</strong>
-          <small><code>${escapeXml(st.id)}</code> &bull; ${kindLabel} (${st.posX.toFixed(2)}, ${st.posY.toFixed(2)}) &bull; ${priceLabel}</small>
+          <small><code>${escapeXml(st.id)}</code> &bull; ${kindLabel} (${st.posX.toFixed(2)}, ${st.posY.toFixed(2)}) &bull; ${priceLabel}${flagSuffix}</small>
         </div>
         <div class="pack-item-actions">
           <button class="btn btn-ghost btn-sm" data-action="edit" type="button">Edit</button>
@@ -418,9 +487,20 @@
     minAvailInput.value = String(st.minAvail);
     maxAvailInput.value = String(st.maxAvail);
     setSelectedStores(st.stores);
+    isDestructibleInput.checked = Boolean(st.isDestructible);
+    deconstructControls.hidden = !st.isDestructible;
+    deconstructTimeInput.value = String(st.deconstructTime || 5);
+    isCraftableInput.checked = Boolean(st.isCraftable);
+    craftControls.hidden = !st.isCraftable;
+    craftTimeInput.value = String(st.craftTime || 10);
+    craftSkillInput.value = String(st.craftSkill || 0);
+    draftIngredients = (st.ingredients && st.ingredients.length)
+      ? st.ingredients.map((i) => ({ ...i }))
+      : [{ identifier: "plastic", amount: 1 }, { identifier: "rubber", amount: 1 }];
 
     updateMarkDropzoneUI();
     renderHandleGrid();
+    renderIngredients();
     updateLivePreview();
     renderPackList();
     setStatus(`Loaded "${st.name}" for editing.`);
@@ -450,9 +530,18 @@
     minAvailInput.value = "1";
     maxAvailInput.value = "2";
     setSelectedStores(["merchantoutpost", "merchantcity", "merchantresearch", "merchantmilitary"]);
+    isDestructibleInput.checked = false;
+    deconstructControls.hidden = true;
+    deconstructTimeInput.value = "5";
+    isCraftableInput.checked = false;
+    craftControls.hidden = true;
+    craftTimeInput.value = "10";
+    craftSkillInput.value = "0";
+    draftIngredients = [{ identifier: "plastic", amount: 1 }, { identifier: "rubber", amount: 1 }];
 
     updateMarkDropzoneUI();
     renderHandleGrid();
+    renderIngredients();
     updateLivePreview();
     renderPackList();
   }
@@ -525,6 +614,26 @@
       const compTag = st.kind === "BureauStampAdmin" ? "BureauStampAdmin" : "BureauStamp";
       const posAttr = `${st.posX.toFixed(2)}, ${st.posY.toFixed(2)}`;
 
+      // Fabricate XML (optional)
+      let fabricateXml = "";
+      if (st.isCraftable && st.ingredients && st.ingredients.length > 0) {
+        const fabLines = [];
+        if (st.craftSkill > 0) {
+          fabLines.push(`      <RequiredSkill identifier="mechanical" level="${st.craftSkill}" />`);
+        }
+        for (const ing of st.ingredients) {
+          const amtAttr = ing.amount > 1 ? ` amount="${ing.amount}"` : "";
+          fabLines.push(`      <RequiredItem identifier="${escapeXml(ing.identifier)}"${amtAttr} />`);
+        }
+        fabricateXml = `\n    <Fabricate suitablefabricators="fabricator" requiredtime="${st.craftTime}">\n${fabLines.join("\n")}\n    </Fabricate>`;
+      }
+
+      // Deconstruct to nothing XML (optional)
+      let deconstructXml = "";
+      if (st.isDestructible) {
+        deconstructXml = `\n    <Deconstruct time="${st.deconstructTime}" />`;
+      }
+
       itemBlocks.push(
 `  <Item identifier="${escapeXml(st.id)}" name="" description="" category="Equipment" tags="smallitem,bureau_tool" scale="0.08" impactsoundtag="impact_metal_light">
 ${priceXml}    <${compTag} relativeposition="${posAttr}">
@@ -533,7 +642,7 @@ ${priceXml}    <${compTag} relativeposition="${posAttr}">
     </${compTag}>
     <Sprite texture="%ModDir%/${handleRel}" sourcerect="0,0,${handleW},${handleH}" depth="0.6" origin="0.5,0.5" />
     <Body width="20" height="30" density="20" />
-    <Holdable slots="Any,RightHand,LeftHand" holdpos="45,-15" handle1="0,0" />
+    <Holdable slots="Any,RightHand,LeftHand" holdpos="45,-15" handle1="0,0" />${fabricateXml}${deconstructXml}
   </Item>`
       );
 
@@ -762,6 +871,25 @@ HOW TO INSTALL:
     updateLivePreview();
   });
 
+  isDestructibleInput.addEventListener("change", () => {
+    deconstructControls.hidden = !isDestructibleInput.checked;
+    updateLivePreview();
+  });
+  deconstructTimeInput.addEventListener("input", updateXmlPreview);
+
+  isCraftableInput.addEventListener("change", () => {
+    craftControls.hidden = !isCraftableInput.checked;
+    updateLivePreview();
+  });
+  craftTimeInput.addEventListener("input", updateXmlPreview);
+  craftSkillInput.addEventListener("input", updateXmlPreview);
+
+  addIngredientBtn.addEventListener("click", () => {
+    draftIngredients.push({ identifier: "iron", amount: 1 });
+    renderIngredients();
+    updateLivePreview();
+  });
+
   document.querySelectorAll("input[data-store]").forEach((cb) => {
     cb.addEventListener("change", updateLivePreview);
   });
@@ -870,6 +998,25 @@ HOW TO INSTALL:
     const minAvail = Math.max(1, parseInt(minAvailInput.value, 10) || 1);
     const maxAvail = Math.max(minAvail, parseInt(maxAvailInput.value, 10) || minAvail);
     const basePrice = Math.max(1, parseInt(basePriceInput.value, 10) || 35);
+    const isDestructible = isDestructibleInput.checked;
+    const deconstructTime = Math.max(0.5, parseFloat(deconstructTimeInput.value) || 5);
+    const isCraftable = isCraftableInput.checked;
+    const craftTime = Math.max(1, parseInt(craftTimeInput.value, 10) || 10);
+    const craftSkill = Math.max(0, Math.min(100, parseInt(craftSkillInput.value, 10) || 0));
+
+    let cleanedIngredients = [];
+    if (isCraftable) {
+      cleanedIngredients = draftIngredients
+        .map((ing) => ({
+          identifier: slugify(ing.identifier),
+          amount: Math.max(1, Math.min(99, parseInt(ing.amount, 10) || 1))
+        }))
+        .filter((ing) => ing.identifier.length > 0);
+      if (cleanedIngredients.length === 0) {
+        setStatus("Add at least one valid crafting ingredient identifier (e.g. plastic, iron).", "error");
+        return;
+      }
+    }
 
     const record = {
       id,
@@ -887,7 +1034,13 @@ HOW TO INSTALL:
       basePrice,
       minAvail,
       maxAvail,
-      stores: getSelectedStores()
+      stores: getSelectedStores(),
+      isDestructible,
+      deconstructTime,
+      isCraftable,
+      craftTime,
+      craftSkill,
+      ingredients: cleanedIngredients
     };
 
     if (editingIndex >= 0) {
@@ -957,6 +1110,7 @@ HOW TO INSTALL:
 
   // Init
   renderHandleGrid();
+  renderIngredients();
   updateMarkDropzoneUI();
   updateLivePreview();
   renderPackList();
